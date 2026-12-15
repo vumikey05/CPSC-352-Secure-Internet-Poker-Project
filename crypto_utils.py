@@ -15,7 +15,8 @@ MAX_FRAME = 65536
 KEYS = Path(__file__).resolve().parent / 'keys'
 
 def encode(obj):
-    return json.dumps(obj, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    s = json.dumps(obj, sort_keys=True, separators=(',', ':'))
+    return s.encode('utf-8')
 
 def b64(data):
     return base64.b64encode(data).decode('ascii')
@@ -24,12 +25,18 @@ def unb64(data):
     return base64.b64decode(data, validate=True)
 
 def private(role, name):
-    with open(KEYS / role / f'{name}_private.pem', 'rb') as f:
-        return serialization.load_pem_private_key(f.read(), password=None)
+    p = KEYS / role / (name + '_private.pem')
+    f = open(p, 'rb')
+    raw = f.read()
+    f.close()
+    return serialization.load_pem_private_key(raw, password=None)
 
 def public(role, name):
-    with open(KEYS / role / f'{name}_public.pem', 'rb') as f:
-        return serialization.load_pem_public_key(f.read())
+    p = KEYS / role / (name + '_public.pem')
+    f = open(p, 'rb')
+    raw = f.read()
+    f.close()
+    return serialization.load_pem_public_key(raw)
 
 def pss():
     return padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32)
@@ -40,9 +47,10 @@ def oaep():
 def sign(key, algorithm, data):
     if algorithm == 'RSA' and isinstance(key, rsa.RSAPrivateKey):
         return key.sign(data, pss(), hashes.SHA256())
-    if algorithm == 'DSA' and isinstance(key, dsa.DSAPrivateKey):
+    elif algorithm == 'DSA' and isinstance(key, dsa.DSAPrivateKey):
         return key.sign(data, hashes.SHA256())
-    raise ValueError('bad signing key or algorithm')
+    else:
+        raise ValueError('bad signing key or algorithm')
 
 def verify(key, algorithm, data, signature):
     if algorithm == 'RSA' and isinstance(key, rsa.RSAPublicKey):
@@ -61,26 +69,29 @@ def unwrap(key, wrapped):
 def read_exact(sock, size):
     buf = bytearray()
     while len(buf) < size:
-        chunk = sock.recv(size - len(buf))
-        if not chunk:
+        tmp = sock.recv(size - len(buf))
+        if not tmp:
             raise EOFError('peer disconnected')
-        buf.extend(chunk)
+        buf.extend(tmp)
     return bytes(buf)
 
 def send_frame(sock, obj):
     raw = encode(obj)
-    if len(raw) == 0 or len(raw) > MAX_FRAME:
+    n = len(raw)
+    if n == 0 or n > MAX_FRAME:
         raise ValueError('bad frame size')
-    sock.sendall(struct.pack('!I', len(raw)) + raw)
+    hdr = struct.pack('!I', n)
+    sock.sendall(hdr + raw)
 
 def recv_frame(sock):
-    size = struct.unpack('!I', read_exact(sock, 4))[0]
-    if size == 0 or size > MAX_FRAME:
+    hdr = read_exact(sock, 4)
+    sz = struct.unpack('!I', hdr)[0]
+    if sz == 0 or sz > MAX_FRAME:
         raise ValueError('bad frame size')
-    obj = json.loads(read_exact(sock, size))
-    if not isinstance(obj, dict):
+    res = json.loads(read_exact(sock, sz))
+    if type(res) != dict:
         raise ValueError('not a json dict')
-    return obj
+    return res
 
 class SecureChannel:
     def __init__(self, sock, key, session, role, algorithm, signing_key, peer_key):
@@ -90,7 +101,10 @@ class SecureChannel:
         self.cipher = AESGCM(key)
         self.session = session
         self.role = role
-        self.peer_role = 'player' if role == 'house' else 'house'
+        if role == 'house':
+            self.peer_role = 'player'
+        else:
+            self.peer_role = 'house'
         self.algorithm = algorithm
         self.signing_key = signing_key
         self.peer_key = peer_key
@@ -98,33 +112,37 @@ class SecureChannel:
         self.rx = 0
 
     def context(self, role, counter):
-        return {
-            'session': self.session,
-            'sender': role,
-            'sequence': counter,
-            'algorithm': self.algorithm}
+        d = {}
+        d['session'] = self.session
+        d['sender'] = role
+        d['sequence'] = counter
+        d['algorithm'] = self.algorithm
+        return d
 
     def nonce(self, role, counter):
-        prefix = b'HSE1' if role == 'house' else b'PLY1'
-        return prefix + counter.to_bytes(8, 'big')
+        if role == 'house':
+            pre = b'HSE1'
+        else:
+            pre = b'PLY1'
+        return pre + counter.to_bytes(8, 'big')
 
     def send(self, message):
         ctx = self.context(self.role, self.tx)
         body = {'context': ctx, 'message': message}
         sig = sign(self.signing_key, self.algorithm, encode(body))
-        payload = encode({'body': body, 'signature': b64(sig)})
-        ct = self.cipher.encrypt(self.nonce(self.role, self.tx), payload, encode(ctx))
-        send_frame(self.sock, {'ciphertext': b64(ct)})
+        msg = encode({'body': body, 'signature': b64(sig)})
+        enc = self.cipher.encrypt(self.nonce(self.role, self.tx), msg, encode(ctx))
+        send_frame(self.sock, {'ciphertext': b64(enc)})
         self.tx += 1
 
     def receive(self):
         ctx = self.context(self.peer_role, self.rx)
         pkt = recv_frame(self.sock)
-        raw = self.cipher.decrypt(self.nonce(self.peer_role, self.rx), unb64(pkt['ciphertext']), encode(ctx))
-        data = json.loads(raw)
-        body = data['body']
-        verify(self.peer_key, self.algorithm, encode(body), unb64(data['signature']))
-        if body['context'] != ctx or not isinstance(body['message'], dict):
+        dec = self.cipher.decrypt(self.nonce(self.peer_role, self.rx), unb64(pkt['ciphertext']), encode(ctx))
+        res = json.loads(dec)
+        body = res['body']
+        verify(self.peer_key, self.algorithm, encode(body), unb64(res['signature']))
+        if body['context'] != ctx or type(body['message']) != dict:
             raise ValueError('context mismatch')
         self.rx += 1
         return body['message']
@@ -135,7 +153,7 @@ class SecureChannel:
 
 def client_handshake(sock, player, algorithm):
     chal = recv_frame(sock)
-    if chal.get('type') != 'challenge' or not isinstance(chal.get('nonce'), str):
+    if chal.get('type') != 'challenge' or type(chal.get('nonce')) != str:
         raise ValueError('bad challenge')
 
     k = secrets.token_bytes(32)
@@ -145,14 +163,16 @@ def client_handshake(sock, player, algorithm):
         'player': player,
         'algorithm': algorithm,
         'challenge': chal['nonce'],
-        'wrapped_key': b64(wrap(public('house', 'transport'), k))}
+        'wrapped_key': b64(wrap(public('house', 'transport'), k))
+    }
     sig = sign(skey, algorithm, encode(body))
     send_frame(sock, {'body': body, 'signature': b64(sig)})
 
     ch = SecureChannel(sock, k, chal['nonce'], 'player', algorithm, skey, public('house', algorithm.lower()))
     del k
     try:
-        if ch.receive() != {'type': 'ready', 'player': player}:
+        r = ch.receive()
+        if r != {'type': 'ready', 'player': player}:
             raise ValueError('house ready check failed')
         return ch
     except Exception:
@@ -165,23 +185,23 @@ def server_handshake(sock, occupied):
 
     pkt = recv_frame(sock)
     body = pkt['body']
-    player = body['player']
-    algorithm = body['algorithm']
+    p = body['player']
+    alg = body['algorithm']
 
     if body.get('type') != 'key_exchange' or body.get('challenge') != chal:
         raise ValueError('bad handshake')
-    if player not in ('player1', 'player2') or player in occupied or algorithm not in ALGORITHMS:
+    if p not in ('player1', 'player2') or p in occupied or alg not in ALGORITHMS:
         raise ValueError('invalid or duplicate player')
 
-    pkey = public(player, algorithm.lower())
-    verify(pkey, algorithm, encode(body), unb64(pkt['signature']))
+    pkey = public(p, alg.lower())
+    verify(pkey, alg, encode(body), unb64(pkt['signature']))
 
     k = unwrap(private('house', 'transport'), unb64(body['wrapped_key']))
-    ch = SecureChannel(sock, k, chal, 'house', algorithm, private('house', algorithm.lower()), pkey)
+    ch = SecureChannel(sock, k, chal, 'house', alg, private('house', alg.lower()), pkey)
     del k
     try:
-        ch.send({'type': 'ready', 'player': player})
-        return player, ch
+        ch.send({'type': 'ready', 'player': p})
+        return p, ch
     except Exception:
         ch.close()
         raise
