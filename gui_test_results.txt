@@ -1,0 +1,7 @@
+test_gui_disconnect (__main__.GUITests.test_gui_disconnect) ... ok
+test_mixed_gui_game (__main__.GUITests.test_mixed_gui_game) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.629s
+
+OK

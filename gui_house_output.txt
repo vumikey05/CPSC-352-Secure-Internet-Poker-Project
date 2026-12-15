@@ -1,0 +1,15 @@
+House listening on 127.0.0.1:43841
+player1: RSA handshake signature verified; session established
+player2: DSA handshake signature verified; session established
+Round 1: player1 choice signature verified (RSA)
+Round 1: player2 choice signature verified (DSA)
+Round 1: 10 vs 8 -> player1
+Round 2: player1 choice signature verified (RSA)
+Round 2: player2 choice signature verified (DSA)
+Round 2: 14 vs 1 -> player1
+Round 3: player1 choice signature verified (RSA)
+Round 3: player2 choice signature verified (DSA)
+Round 3: 8 vs 7 -> player1
+Final score: {'player1': 3, 'player2': 0}; winner: player1
+player1: session key released; connection closed
+player2: session key released; connection closed

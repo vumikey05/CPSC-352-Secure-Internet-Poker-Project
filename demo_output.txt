@@ -1,0 +1,32 @@
+LIVE MIXED-SIGNATURE GAME | HOUSE OUTPUT
+House listening on 127.0.0.1:45817
+player1: RSA handshake signature verified; session established
+player2: DSA handshake signature verified; session established
+Round 1: player1 choice signature verified (RSA)
+Round 1: player2 choice signature verified (DSA)
+Round 1: 4 vs 12 -> player2
+Round 2: player1 choice signature verified (RSA)
+Round 2: player2 choice signature verified (DSA)
+Round 2: 13 vs 4 -> player1
+Round 3: player1 choice signature verified (RSA)
+Round 3: player2 choice signature verified (DSA)
+Round 3: 2 vs 15 -> player2
+Final score: {'player1': 1, 'player2': 2}; winner: player2
+player1: session key released; connection closed
+player2: session key released; connection closed
+
+PLAYER 2 OUTPUT (DSA)
+player2: DSA house signature verified; encrypted session established
+Your numbers: [12, 4, 15]
+Round 1
+Remaining: [1] 12  [2] 4  [3] 15
+Select index (or q to leave): Round 1 result: {'player1': 4, 'player2': 12}; winner: player2
+Round 2
+Remaining: [1] 4  [2] 15
+Select index (or q to leave): Round 2 result: {'player1': 13, 'player2': 4}; winner: player1
+Round 3
+Remaining: [1] 15
+Select index (or q to leave): Round 3 result: {'player1': 2, 'player2': 15}; winner: player2
+Final score: {'player1': 1, 'player2': 2}; winner: player2
+Session key released; connection closed
+

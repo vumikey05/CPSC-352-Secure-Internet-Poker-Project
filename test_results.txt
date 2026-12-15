@@ -1,0 +1,15 @@
+test_channel_confidentiality_and_replay (__main__.ProjectTests.test_channel_confidentiality_and_replay) ... ok
+test_ciphertext_tampering (__main__.ProjectTests.test_ciphertext_tampering) ... ok
+test_deal_and_winner (__main__.ProjectTests.test_deal_and_winner) ... ok
+test_dsa_game (__main__.ProjectTests.test_dsa_game) ... ok
+test_forged_signature_inside_valid_encryption (__main__.ProjectTests.test_forged_signature_inside_valid_encryption) ... ok
+test_key_transport (__main__.ProjectTests.test_key_transport) ... ok
+test_leave (__main__.ProjectTests.test_leave) ... ok
+test_mixed_game (__main__.ProjectTests.test_mixed_game) ... ok
+test_rsa_game (__main__.ProjectTests.test_rsa_game) ... ok
+test_signatures (__main__.ProjectTests.test_signatures) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 7.764s
+
+OK
