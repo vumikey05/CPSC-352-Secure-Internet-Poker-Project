@@ -1,4 +1,7 @@
-
+'''
+Mikey Vu
+Handles game's GUI, player inputm conection and game results
+'''
 from datetime import datetime
 import queue
 import threading
@@ -45,10 +48,13 @@ class PokerGUI:
 
         for i in range(3):
             root.bind(str(i + 1), lambda event, i=i: self.select(i))
+
         root.bind('<Return>', lambda event: self.submit())
 
     @staticmethod
+
     def name(player):
+        '''Returns player's display name'''
         return {
             'player1': 'Player 1',
             'player2': 'Player 2',
@@ -57,17 +63,20 @@ class PokerGUI:
 
     def label(self, parent, text='', size=12,
               color=INK, bg=BG, **kw):
+        '''Creates GUI text label'''
         return tk.Label(
             parent, text=text, bg=bg, fg=color,
             font=('Helvetica', size), **kw
         )
 
     def build(self, algorithm):
+        '''Builds game interface'''
         outer = tk.Frame(self.root, bg=BG, padx=24, pady=18)
         outer.pack(fill='both', expand=True)
 
         self.label(outer, 'SECURE INTERNET POKER',
                    23, GOLD).pack(anchor='w')
+        
         self.label(
             outer, f'{self.name(self.player)} / {self.host}:{self.port}',
             11, MUTED
@@ -170,19 +179,23 @@ class PokerGUI:
         self.refresh_cards()
 
     def add_log(self, text):
+        '''Adds a timestamped message to the activity log'''
         self.log.configure(state='normal')
         self.log.insert('end', f'{datetime.now():%H:%M:%S}  {text}\n')
         self.log.see('end')
         self.log.configure(state='disabled')
 
     def update_score(self):
+        '''Updates displayed scores'''
         mine = self.scores[self.player]
         opponent = self.scores[self.opponent]
+
         self.score_label.configure(
             text=f'YOU  {mine}     |     {opponent}  OPPONENT'
         )
 
     def connect(self):
+        '''Starts client session on seperate thread'''
         if self.worker is not None:
             return
 
@@ -202,24 +215,29 @@ class PokerGUI:
         self.worker.start()
 
     def emit(self, event, msg):
+        '''Adds event to event queue'''
         self.events.put((event, msg))
 
     def choose(self, hand, round_no):
+        '''Waits for player selection or other person's message'''
         self.emit('choose', {'hand': hand, 'round': round_no})
 
         while True:
             try:
                 return self.choices.get(timeout=0.1)
+            
             except queue.Empty:
                 if self.session.peer_waiting():
                     return PEER_MESSAGE
 
     def select(self, index):
+        '''Selects card from player's hand'''
         if self.active and 0 <= index < len(self.hand):
             self.selected = index
             self.refresh_cards()
 
     def submit(self):
+        '''Submits selected card'''
         if not self.active or self.selected is None:
             return
 
@@ -230,6 +248,7 @@ class PokerGUI:
         self.refresh_cards()
 
     def refresh_cards(self):
+        '''Updates card display along with buttons states'''
         for i, card in enumerate(self.cards):
             available = i < len(self.hand)
             card.configure(
@@ -244,6 +263,7 @@ class PokerGUI:
         )
 
     def disconnect(self):
+        '''Ends current client session'''
         if self.session is None:
             return
 
@@ -261,6 +281,7 @@ class PokerGUI:
             self.choices.put(None)
 
     def close(self):
+        '''Closes the session and GUI window'''
         self.closing = True
 
         if self.worker is not None and self.worker.is_alive():
@@ -272,6 +293,7 @@ class PokerGUI:
             self.root.destroy()
 
     def poll(self):
+        '''Checks queue for new events'''
         try:
             while True:
                 event, msg = self.events.get_nowait()
@@ -288,6 +310,7 @@ class PokerGUI:
         self.poll_id = self.root.after(30, self.poll)
 
     def handle(self, event, msg):
+        '''Processes session events and updates GUI'''
         if event == 'connected':
             alg = msg['algorithm']
             self.status.configure(text=f'Connected | {alg} | AES-256-GCM')
@@ -344,8 +367,10 @@ class PokerGUI:
 
             if msg['winner'] == 'draw':
                 result, color = 'Draw', GOLD
+            
             elif msg['winner'] == self.player:
                 result, color = 'You win!', '#34d399'
+            
             else:
                 result, color = 'Opponent wins', '#f87171'
 
@@ -378,7 +403,7 @@ class PokerGUI:
 
         self.refresh_cards()
 
-
+'''Starts poker application'''
 if __name__ == '__main__':
     args = parser().parse_args()
     root = tk.Tk()
